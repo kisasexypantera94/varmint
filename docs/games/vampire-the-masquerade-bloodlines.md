@@ -56,15 +56,18 @@ firefox-esr 'https://www.moddb.com/mods/vtmb-unofficial-patch/downloads'
 
 Download the Windows installer to your `Downloads` directory.
 
-The default **Basic Patch** is sufficient for Varmint.
+The default **Basic Patch** is sufficient for Varmint. The same installation steps also worked with `VTMBup120.14.exe` (verified on November 28, 2026).
 
 ### 4. Install the patch
 
-Make sure the game is closed.
+Make sure the game is closed and Steam has finished downloading **Proton 10.0**, **FEX-Emu**, and **Steam Linux Runtime 3.0 (sniper)**. Launching the game once with Proton 10 normally installs these tools and creates its prefix.
 
-Open a terminal, paste the entire script below and press Enter:
+Varmint's guest is ARM64, while Proton's Wine binaries are x86. The installer must use the same **FEX → Steam Linux Runtime → Proton** chain as the game. Running `proton run` directly fails with `Exec format error`.
+
+Open a Bash terminal **inside the VM**, paste the entire script below and press Enter:
 
 ```bash
+bash <<'BASH'
 set -euo pipefail
 
 STEAM="$HOME/.local/share/Steam"
@@ -72,6 +75,13 @@ GAME="$STEAM/steamapps/common/Vampire The Masquerade - Bloodlines"
 COMPAT="$STEAM/steamapps/compatdata/2600"
 PREFIX="$COMPAT/pfx"
 PROTON="$STEAM/steamapps/common/Proton 10.0/proton"
+FEX="$STEAM/steamapps/common/FEX-Emu/fex-compat-tool"
+RUNTIME="$STEAM/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point"
+
+if [[ ! -d "$HOME/Downloads" ]]; then
+    echo "Downloads directory not found. Download the patch installer first." >&2
+    exit 1
+fi
 
 INSTALLER="$(
     find "$HOME/Downloads" \
@@ -99,6 +109,19 @@ if [[ -z "$INSTALLER" || ! -f "$INSTALLER" ]]; then
     exit 1
 fi
 
+for TOOL in "$PROTON" "$FEX" "$RUNTIME"; do
+    if [[ ! -x "$TOOL" ]]; then
+        echo "Required Steam tool not found or not executable: $TOOL" >&2
+        echo "Finish downloading Proton 10.0, FEX-Emu and Steam Linux Runtime 3.0 (sniper) in Steam." >&2
+        exit 1
+    fi
+done
+
+if [[ -z "${DISPLAY:-}" ]]; then
+    echo "No graphical display found. Run this script in a terminal inside the VM desktop." >&2
+    exit 1
+fi
+
 WIN_STEAM="$PREFIX/drive_c/Program Files (x86)/Steam"
 WIN_GAME="$WIN_STEAM/steamapps/common/Vampire The Masquerade - Bloodlines"
 
@@ -110,9 +133,15 @@ fi
 
 echo "Installer: $INSTALLER"
 
-STEAM_COMPAT_CLIENT_INSTALL_PATH="$STEAM" \
-STEAM_COMPAT_DATA_PATH="$COMPAT" \
-"$PROTON" run "$INSTALLER"
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="$STEAM"
+export STEAM_COMPAT_DATA_PATH="$COMPAT"
+export STEAM_COMPAT_INSTALL_PATH="$GAME"
+export SteamAppId=2600 SteamGameId=2600
+
+"$FEX" run \
+    "$RUNTIME" --verb=run -- \
+    "$PROTON" run "$INSTALLER"
+BASH
 ```
 
 The installer should detect the game automatically at:
@@ -168,6 +197,10 @@ Lower values may cause audio underruns or crackling.
 Launch Vampire: The Masquerade – Bloodlines normally from Steam.
 
 ## Known issues
+
+### Installer does not open (`Exec format error`)
+
+Do not run Proton's Wine binaries directly in the ARM64 guest. Use the full script in step 4, which launches through FEX and Steam Linux Runtime using the game's existing prefix. There is no need to delete or recreate `compatdata/2600` for this error.
 
 ### Audio delay
 
