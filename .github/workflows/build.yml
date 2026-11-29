@@ -29,6 +29,9 @@ jobs:
             esac
           done < <(find scripts guest -type f -print0)
 
+      - name: Build workflow tests
+        run: python3 -m unittest discover -s tests/ci
+
       - name: Python syntax
         run: |
           python3 -m py_compile \
@@ -164,7 +167,13 @@ jobs:
             cargo-macos26-arm64-
 
       - name: Build Varmint.app
-        run: make bundle
+        # The guest job already built this image; do not rebuild it on macOS.
+        run: |
+          (cd build/guest && shasum -a 256 -c SHA256SUMS)
+          ./scripts/build-app.sh --skip-dependencies \
+            --kernel build/guest/Image \
+            --initrd build/guest/initrd \
+            --base-image build/guest/varmint-debian.raw.zst
 
       - name: Package app
         run: |
