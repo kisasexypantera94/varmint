@@ -29,6 +29,9 @@ jobs:
             esac
           done < <(find scripts guest -type f -print0)
 
+      - name: Game catalog
+        run: make vet-catalog-check
+
       - name: Build workflow tests
         run: python3 -m unittest discover -s tests/ci
 
